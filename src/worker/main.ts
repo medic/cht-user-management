@@ -4,6 +4,7 @@ config();
 
 import { ChtConfWorker } from './cht-conf-worker';
 import { WorkerConfig, checkRedisConnection } from '../config/config-worker';
+import logger from '../lib/logger';
 
 (async () => {
   const { chtConfQueueName, redisConnection } = WorkerConfig;
@@ -12,5 +13,5 @@ import { WorkerConfig, checkRedisConnection } from '../config/config-worker';
     chtConfQueueName, 
     redisConnection
   );
-  console.log(`🚀 CHT Conf Worker is listening`);
+  logger.info('🚀 CHT Conf Worker is listening');
 })();
