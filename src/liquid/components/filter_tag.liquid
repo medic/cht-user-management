@@ -1,16 +1,18 @@
-<div class="tags has-addons">
+<div class="tags has-addons is-flex-wrap-nowrap mb-0 mx-auto">
   {% if directiveModel.filter == filterName %}
-    <button class="button {{ class }} tag disable">
+    <button class="button {{ class }} tag disable mb-0 is-flex-grow-1">
       {{ count }}
       {{ filterName }}
     </button>
-    <a class="tag is-delete" hx-post="/app/set-filter/" hx-swap="none"></a>
+    <a class="tag is-delete mb-0" hx-post="/app/set-filter/" hx-swap="none"></a>
   {% else %}
     <button
       class="
         button
         {{ class }}
         tag
+        mb-0
+        is-flex-grow-1
         {% if directiveModel.filter %}is-light{%endif %}
       "
       hx-post="/app/set-filter/{{ filterName }}"

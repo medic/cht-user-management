@@ -84,7 +84,11 @@
         <a class="navbar-link is-arrowless">
           <span class="material-symbols-outlined">cloud</span>
           <span>
-            Connected to <i>{{ session.authInfo.friendly }} as {{ session.username }}</i>
+            Connected to 
+            <i>
+              <span class="has-text-weight-bold">{{ session.authInfo.friendly }}</span> 
+              as <span class="has-text-weight-bold">{{ session.username }}</span>
+            </i>
           </span>
         </a>
 
