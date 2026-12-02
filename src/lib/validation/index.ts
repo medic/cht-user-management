@@ -2,7 +2,7 @@ import { hasMultipleRoles, type ContactProperty, type ContactType } from '../con
 import { formatValue, validateValue } from './validators';
 
 // Bump whenever validation rules change, so a browser running old rules is told to reload
-export const VALIDATION_VERSION = '1';
+export const VALIDATION_VERSION = '2';
 
 export type PropertyInput = Record<string, string | string[]>;
 export type PropertyValues = Record<string, string>;

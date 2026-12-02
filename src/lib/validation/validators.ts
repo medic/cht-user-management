@@ -8,7 +8,8 @@ import type { ContactProperty, PropertyType } from '../config-types';
 export interface Validator {
   isValid(input: string, property: ContactProperty): boolean | string;
   format(input: string, property: ContactProperty): string;
-  readonly defaultError: string;
+  // used when isValid is false and the property has no errorDescription
+  readonly defaultError: string | ((property: ContactProperty) => string);
 }
 
 const string: Validator = {
@@ -73,9 +74,9 @@ const phone: Validator = {
       throw new Error(`property '${property.friendly_name}' of type 'phone' expects 'parameter' to be a string.`);
     }
     try {
-      return isValidNumberForRegion(input, property.parameter as CountryCode) || `Not a valid ${property.parameter} phone number`;
-    } catch (e) {
-      return String(e);
+      return isValidNumberForRegion(input, property.parameter as CountryCode);
+    } catch {
+      return false;
     }
   },
   format: (input, property) => {
@@ -85,7 +86,7 @@ const phone: Validator = {
       return input;
     }
   },
-  defaultError: 'Not a valid regional phone number'
+  defaultError: (property) => `Not a valid ${property.parameter || 'regional'} phone number`
 };
 
 const parseDob = (input: string): DateTime => {
@@ -123,7 +124,7 @@ const regex: Validator = {
     return !!string.format(input, property).match(new RegExp(property.parameter));
   },
   format: (input, property) => string.format(input, property),
-  defaultError: 'Value is invalid'
+  defaultError: 'Value does not match the expected format'
 };
 
 const assertOptions = (property: ContactProperty): Record<string, string> => {
@@ -133,35 +134,60 @@ const assertOptions = (property: ContactProperty): Record<string, string> => {
   return property.parameter;
 };
 
+// A select's value may be an option's key or its label, in any case and spacing: CSVs are typed by
+// people, who use the labels they see (eg. "Yes" for the key "yes"). Keys are tried first. Either way
+// the key is what's saved
+const normalizeOption = (value: string) => value.replace(/\s+/g, ' ').trim().toLowerCase();
+
+export function findOption(input: string, property: ContactProperty): string | undefined {
+  const wanted = normalizeOption(input);
+  if (!wanted) {
+    return undefined;
+  }
+  const options = Object.entries(assertOptions(property));
+  return (options.find(([key]) => normalizeOption(key) === wanted) ??
+    options.find(([, label]) => normalizeOption(String(label)) === wanted))?.[0];
+}
+
+const describeOptions = (property: ContactProperty) =>
+  `Must be one of: ${Object.values(assertOptions(property))
+    .map((label) => `"${label}"`)
+    .join(', ')}`;
+
 const selectOne: Validator = {
   isValid: (input, property) => {
-    const trimmed = string.format(input, property);
-    if (!trimmed && property.required) {
+    if (!normalizeOption(input) && property.required) {
       return 'Value is required';
     }
-    return Object.keys(assertOptions(property)).includes(trimmed);
+    return findOption(input, property) !== undefined;
   },
-  format: (input) => input,
-  defaultError: 'Invalid value selected'
+  format: (input, property) => findOption(input, property) ?? input,
+  defaultError: describeOptions
 };
+
+const SELECT_MULTIPLE_DELIMITER = ' ';
+const selectedValues = (input: string) => input.split(SELECT_MULTIPLE_DELIMITER).filter((value) => value.trim());
 
 const selectMultiple: Validator = {
   isValid: (input, property) => {
-    const options = Object.keys(assertOptions(property));
-    const selected = input
-      .split(' ')
-      .map((value) => string.format(value, property))
-      .filter(Boolean);
-    const invalid = selected.filter((value) => !options.includes(value));
-    if (invalid.length) {
-      return `Invalid values for property "${property.friendly_name}": ${invalid.join(', ')}`;
+    const selected = selectedValues(input);
+    if (!selected.length) {
+      return property.required ? 'Value is required' : true;
     }
-    if (!selected.length && property.required) {
-      return 'Value is required';
+    const invalid = selected.filter((value) => findOption(value, property) === undefined);
+    if (invalid.length && property.errorDescription) {
+      return false;
+    }
+    if (invalid.length) {
+      return `Invalid values for property "${property.friendly_name}": ${invalid.join(', ')}. ${describeOptions(property)}. Separate values with a space`;
     }
     return true;
   },
-  format: (input) => input,
+  // each value's key, or the input as typed while any is invalid, so it shows what to fix
+  format: (input, property) => {
+    const keys = selectedValues(input).map((value) => findOption(value, property));
+    return keys.length && keys.every((key) => key !== undefined) ? keys.join(SELECT_MULTIPLE_DELIMITER) : input;
+  },
   defaultError: "Invalid input. Please use 'space' as delimiter."
 };
 
@@ -212,7 +238,11 @@ export function validateValue(property: ContactProperty, value: string, required
     if (result === true) {
       return undefined;
     }
-    return typeof result === 'string' ? result : property.errorDescription || validator.defaultError;
+    if (typeof result === 'string') {
+      return result;
+    }
+    const { defaultError } = validator;
+    return property.errorDescription || (typeof defaultError === 'function' ? defaultError(property) : defaultError);
   } catch (e) {
     return `Error in isValid for '${property.type}': ${e}`;
   }
