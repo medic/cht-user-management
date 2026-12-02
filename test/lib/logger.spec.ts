@@ -70,4 +70,34 @@ describe('lib/logger', () => {
     expectNoSecrets(output());
     await fastify.close();
   });
+
+  describe('LOG_LEVEL', () => {
+    const originalLevel = process.env.LOG_LEVEL;
+    afterEach(() => {
+      if (originalLevel === undefined) {
+        delete process.env.LOG_LEVEL;
+      } else {
+        process.env.LOG_LEVEL = originalLevel;
+      }
+    });
+
+    it('falls back to info and warns when invalid', () => {
+      process.env.LOG_LEVEL = 'verbose';
+      const { logger, output } = captureLogger();
+
+      expect(logger.level).to.eq('info');
+      const entry = JSON.parse(output());
+      expect(entry.level).to.eq(40);
+      expect(entry.msg).to.eq('invalid LOG_LEVEL, falling back to info');
+      expect(entry.logLevel).to.eq('verbose');
+    });
+
+    it('writes nothing when set to silent', () => {
+      process.env.LOG_LEVEL = 'silent';
+      const { logger, output } = captureLogger();
+      expect(logger.level).to.eq('silent');
+      logger.info('should not be logged');
+      expect(output()).to.eq('');
+    });
+  });
 });
