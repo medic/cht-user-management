@@ -1,0 +1,73 @@
+import { expect } from 'chai';
+import { AxiosError } from 'axios';
+import Fastify from 'fastify';
+
+import { captureLogger } from '../mocks';
+
+const PASSWORD = 'S3cretPassw0rd!';
+const SECRETS = [PASSWORD, 'BEARER_TOKEN_VALUE', 'COOKIE_VALUE', 'ACCESS_TOKEN_VALUE'];
+
+const expectNoSecrets = (output: string) => {
+  for (const secret of SECRETS) {
+    expect(output).to.not.include(secret);
+  }
+};
+
+const createAxiosError = () => new AxiosError(
+  'self-signed certificate',
+  'DEPTH_ZERO_SELF_SIGNED_CERT',
+  {
+    url: 'https://foo.com/_session',
+    method: 'post',
+    auth: { username: 'owlb', password: PASSWORD },
+    data: JSON.stringify({ name: 'owlb', password: PASSWORD }),
+    headers: { Authorization: 'Bearer BEARER_TOKEN_VALUE', Cookie: 'AuthSession=COOKIE_VALUE' } as any,
+  },
+);
+
+describe('lib/logger', () => {
+  it('logs errors through the safe serializer', () => {
+    const { logger, output } = captureLogger();
+
+    logger.error({ err: createAxiosError() }, 'request failed');
+
+    const entry = JSON.parse(output());
+    expect(entry.msg).to.eq('request failed');
+    expect(entry.err).to.include({ type: 'AxiosError', code: 'DEPTH_ZERO_SELF_SIGNED_CERT', url: 'https://foo.com/_session' });
+    expect(entry.err.config).to.be.undefined;
+    expectNoSecrets(output());
+  });
+
+  it('redacts credentials under well-known keys', () => {
+    const { logger, output } = captureLogger();
+
+    logger.info({
+      password: PASSWORD,
+      user: { username: 'owlb', password: PASSWORD },
+      request: { headers: { Authorization: 'Bearer BEARER_TOKEN_VALUE', cookie: 'AuthSession=COOKIE_VALUE' } },
+      response: { access_token: 'ACCESS_TOKEN_VALUE' },
+    }, 'details');
+
+    const entry = JSON.parse(output());
+    expect(entry.password).to.eq('*******');
+    expect(entry.user).to.deep.eq({ username: 'owlb', password: '*******' });
+    expect(entry.request.headers).to.deep.eq({ Authorization: '*******', cookie: '*******' });
+    expect(entry.response.access_token).to.eq('*******');
+    expectNoSecrets(output());
+  });
+
+  it('keeps credentials out of the fastify request log', async () => {
+    const { logger, output } = captureLogger();
+    const fastify = Fastify({ logger });
+    fastify.get('/fails', async () => {
+      throw createAxiosError();
+    });
+
+    const resp = await fastify.inject({ method: 'GET', url: '/fails' });
+
+    expect(resp.statusCode).to.eq(500);
+    expect(output()).to.include('DEPTH_ZERO_SELF_SIGNED_CERT');
+    expectNoSecrets(output());
+    await fastify.close();
+  });
+});
