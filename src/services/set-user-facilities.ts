@@ -1,4 +1,5 @@
 import { ChtApi, CouchDoc, UserInfo } from '../lib/cht-api';
+import logger from '../lib/logger';
 
 // An unconfigured role: CHT does not validate role names against app-settings, and a role that maps
 // to no configured permissions effectively revokes all access. Unlike deleting/disabling the user,
@@ -95,7 +96,7 @@ export class SetUserFacilities {
         }
       } catch (e: any) {
         const error = e.response?.data?.error?.message ?? e.message ?? String(e);
-        console.error(`Failed to unassign facilities from ${user.username}: ${error}`);
+        logger.error({ username: user.username, reason: error }, 'Failed to unassign facilities');
         unassigned.push({ username: user.username, remaining, error });
       }
     }

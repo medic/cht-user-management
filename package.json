@@ -38,6 +38,7 @@
     "lodash": "^4.17.21",
     "luxon": "^3.4.4",
     "node-cache": "^5.1.2",
+    "pino": "^9.14.0",
     "pino-pretty": "^10.2.3",
     "ts-node": "^10.9.2",
     "typescript": "^5.9.3",
@@ -73,7 +74,7 @@
   },
   "scripts": {
     "cp-package-json": "cp package.json ./src",
-    "test": "npm run typecheck && npx ts-mocha test/{,**}/*.spec.ts --exclude test/integration/{,**}/*.spec.ts",
+    "test": "npm run lint && npm run typecheck && npx ts-mocha test/{,**}/*.spec.ts --exclude test/integration/{,**}/*.spec.ts",
     "typecheck": "npx tsc --noEmit",
     "build": "npm run cp-package-json && npx tsc -p tsconfig.build.json",
     "lint": "npx eslint --color --cache .",

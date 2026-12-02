@@ -23,6 +23,7 @@ services:
       - ALLOW_ADMIN_LOGIN=${ALLOW_ADMIN_LOGIN}
       - CACHE_TTL=${CACHE_TTL}
       - MATOMO_HOST=${MATOMO_HOST}
+      - LOG_LEVEL=${LOG_LEVEL:-info}
     ports:
       - "${EXTERNAL_PORT-3500}:${PORT:-3500}"
     restart: always
@@ -41,6 +42,7 @@ services:
       - WORKER_PRIVATE_KEY=${WORKER_PRIVATE_KEY}
       - CONFIG_NAME=${CONFIG_NAME}
       - CHT_CONF_MAX_OLD_SPACE_MB=${CHT_CONF_MAX_OLD_SPACE_MB}
+      - LOG_LEVEL=${LOG_LEVEL:-info}
     depends_on:
       - redis
 

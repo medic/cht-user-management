@@ -5,6 +5,7 @@ import { DateTime } from 'luxon';
 
 import Auth from '../lib/authentication';
 import { HierarchyAction } from '../lib/manage-hierarchy';
+import logger from '../lib/logger';
 import { env } from 'process';
 
 export interface ChtConfJobData {
@@ -63,12 +64,11 @@ export class ChtConfWorker {
     const result = await this.processChtConfJob(job);
     if (!result.success) {
       const errorMessage = `Job ${job.id} failed with the following error: ${result.message}`;
-      console.error(errorMessage);
-      this.logWithTimestamp(job, errorMessage);
+      this.logWithTimestamp(job, errorMessage, 'error');
       throw new Error(errorMessage);
     }
 
-    console.log(`Job completed successfully: ${job.id}`);
+    logger.info({ jobId: job.id }, 'Job completed successfully');
     return true;
   };
 
@@ -94,18 +94,18 @@ export class ChtConfWorker {
       const { instanceUrl } = jobData;
       const response = await ChtConfWorker.fetchMonitoringApi(instanceUrl);
       const sentinelBacklog = response.data.sentinel?.backlog;
-      console.log(`Sentinel backlog at ${sentinelBacklog} of ${threshold}`);
+      logger.info({ sentinelBacklog, threshold }, 'Sentinel backlog');
 
       return sentinelBacklog > threshold
         ? { reason: `Sentinel backlog too high at ${sentinelBacklog}` }
         : undefined;
     } catch (err: any) {
       const errorMessage = err.response?.data?.error?.message || err.response?.error || err?.message;
-      console.error('Error fetching monitoring data:', errorMessage);
+      logger.error({ err, reason: errorMessage }, 'Error fetching monitoring data');
 
       // Handle server unavailability (HTTP 500 errors)
       if (err.response?.status === 500) {
-        console.log('Server error encountered, postponing job...');
+        logger.warn('Server error encountered, postponing job');
         return { reason: `Server error encountered: ${errorMessage}` };
       }
       return undefined;
@@ -186,7 +186,7 @@ export class ChtConfWorker {
 
   private static logCommand(command: string, args: string[]): void {
     const maskedArgs = args.map(arg => arg.startsWith('--session-token=') ? '--session-token=********' : arg);
-    console.log('Executing command:', `${command} ${maskedArgs.join(' ')}`);
+    logger.info({ command: `${command} ${maskedArgs.join(' ')}` }, 'Executing command');
   }
 
   private static async executeCommand(command: string, args: string[], job: Job): Promise<void> {
@@ -240,10 +240,9 @@ export class ChtConfWorker {
     return { retryTime, retryTimeFormatted };
   }
 
-  private static logWithTimestamp(job: Job | MinimalJob | undefined, message: string): void {
+  private static logWithTimestamp(job: Job | MinimalJob | undefined, message: string, level: 'info' | 'error' = 'info'): void {
     const timestamp = DateTime.now().toISO();
-    const fullMessage = `[${timestamp}] ${message}`;
-    job?.log(fullMessage);
-    console.log(fullMessage);
+    job?.log(`[${timestamp}] ${message}`);
+    logger[level]({ jobId: job?.id }, message);
   }
 }

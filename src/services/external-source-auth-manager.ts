@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { ExternalSource } from '../config';
 import ExternalSourceService from './external-source';
+import logger from '../lib/logger';
 
 export type ExternalSourceAuth = {
   id: string;
@@ -58,7 +59,7 @@ export default class ExternalSourceAuthManager {
     const currentToken = this.externalSourceAuth[externalSourceId].token;
     const now = Date.now();
     if (currentToken && expiresAt > now) {
-      console.log('using cached token for external source: ', externalSourceId);
+      logger.info({ externalSourceId }, 'Using cached token for external source');
       return currentToken;
     }
 
@@ -87,7 +88,7 @@ export default class ExternalSourceAuthManager {
       [this.externalSourceAuth[externalSourceId].client_secret_key || 'client_secret']: clientSecret,
     };
 
-    console.log('axios.post: token for external source ', externalSourceId, url);
+    logger.info({ externalSourceId, url }, 'axios.post token for external source');
     try {
       const response = await axios.post(url, payLoad, { timeout: 10_000 });
       const token = response.data.access_token || response.data.token;
@@ -97,10 +98,7 @@ export default class ExternalSourceAuthManager {
       return token;
     } catch (error) {
       if (axios.isAxiosError(error)) {
-        console.error('Axios error:', {
-          message: error.message,
-          response: error.response?.data,
-        });
+        logger.error({ err: error, response: error.response?.data }, 'External source token request failed');
       }
       throw error;
     }

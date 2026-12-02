@@ -1,6 +1,7 @@
 require('dotenv').config();
 import { Config } from './config';
 import build from './server';
+import logger from './lib/logger';
 import { env } from 'process';
 const {
   INTERFACE
@@ -10,9 +11,7 @@ const port: number = env.PORT ? parseInt(env.PORT) : 3500;
 Config.assertValid();
 
 (async () => {
-  const server = build({
-    logger: true,
-  });
+  const server = build({ logger });
 
   // in 1.1.0 we allowed INTERFACE to be declared in .env, but let's be
   // backwards compatible to when it was undeclared and hard coded to

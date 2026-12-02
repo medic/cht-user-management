@@ -1,7 +1,7 @@
 import { ExternalSourceConfig, ExternalSource } from '../config';
 import axios from 'axios';
 import _ from 'lodash';
-
+import logger from '../lib/logger';
 
 export type ExternalSourceSearchResult = {
   id: string;
@@ -22,7 +22,7 @@ export default class ExternalSourceService {
     const paramResult = ExternalSourceService.generateRequestParams(searchParams, config.other_filters, config.mapping);
     try {
       const url = this.buildUrl(config.url, config.api_endpoint);
-      console.log('axios.get external source search ', url, JSON.stringify(paramResult));
+      logger.info({ url, params: paramResult }, 'axios.get external source search');
       const response = await axios.get(
         url,
         {
@@ -37,16 +37,13 @@ export default class ExternalSourceService {
       return ExternalSourceService.mapAPIResult(apiResult, config.mapping);
     } catch (error) {
       if (axios.isAxiosError(error)) {
-        console.error('Axios error:', {
-          message: error.message,
-          response: error.response?.data,
-        });
+        logger.error({ err: error, response: error.response?.data }, 'External source search failed');
         if (error.response?.status === 404) {
           throw new ExternalSourceError(`No results found`);
         }
         throw new ExternalSourceError(`Could not connect to ${config.friendly_name}`);
       }
-      console.error(error);
+      logger.error({ err: error }, 'External source search failed');
       throw error;
     }
   }

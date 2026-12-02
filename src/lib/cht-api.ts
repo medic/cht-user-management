@@ -5,6 +5,7 @@ import { Config, ContactType } from '../config';
 import { DateTime } from 'luxon';
 import { UserPayload } from '../services/user-payload';
 import { OidcUserPayload } from '../services/oidc-user-payload';
+import logger from './logger';
 
 export type PlacePayload = {
   name: string;
@@ -47,7 +48,7 @@ export class ChtApi {
 
   async createPlace(payload: PlacePayload): Promise<CreatedPlaceResult> {
     const url = `api/v1/places`;
-    console.log('axios.post', url);
+    logger.info({ url }, 'axios.post');
     const resp = await this.axiosInstance.post(url, payload);
     return {
       placeId: resp.data.id,
@@ -63,7 +64,7 @@ export class ChtApi {
     };
 
     const url = `api/v1/people`;
-    console.log('axios.post', url);
+    logger.info({ url }, 'axios.post');
     const resp = await this.axiosInstance.post(url, payloadWithPlace);
     return resp.data.id;
   }
@@ -71,7 +72,7 @@ export class ChtApi {
   // Creates a person (contact) in an existing place
   async createPersonUnderPlace(placeId: string, attributes: Record<string, unknown>): Promise<string> {
     const url = `api/v1/people`;
-    console.log('axios.post', url);
+    logger.info({ url }, 'axios.post');
     const resp = await this.axiosInstance.post(url, { ...attributes, place: placeId });
     return resp.data.id;
   }
@@ -102,7 +103,7 @@ export class ChtApi {
     }
 
     const putUrl = `medic/${placeId}`;
-    console.log('axios.put', putUrl);
+    logger.info({ url: putUrl }, 'axios.put');
     const resp = await this.axiosInstance.put(putUrl, doc);
     if (!resp.data.ok) {
       throw Error('response from chtApi.updatePlace was not OK');
@@ -124,7 +125,7 @@ export class ChtApi {
     }
 
     const deleteContactUrl = `medic/${doc._id}?rev=${doc._rev}`;
-    console.log('axios.delete', deleteContactUrl);
+    logger.info({ url: deleteContactUrl }, 'axios.delete');
     try {
       const resp = await this.axiosInstance.delete(deleteContactUrl);
       if (!resp.data.ok) {
@@ -139,19 +140,19 @@ export class ChtApi {
 
   async disableUser(username: string): Promise<void> {
     const url = `api/v1/users/${username}`;
-    console.log('axios.delete', url);
+    logger.info({ url }, 'axios.delete');
     return this.axiosInstance.delete(url);
   }
 
   async updateUser(userInfo: UserInfo): Promise<void> {
     const url = `api/v1/users/${userInfo.username}`;
-    console.log('axios.post', url);
+    logger.info({ url }, 'axios.post');
     return this.axiosInstance.post(url, userInfo);
   }
 
   async countContactsUnderPlace(docId: string): Promise<number> {
     const url = `medic/_design/medic/_view/contacts_by_depth`;
-    console.log('axios.get', url);
+    logger.info({ url }, 'axios.get');
     const resp = await this.axiosInstance.get(url, {
       params: {
         startkey: JSON.stringify([docId, 0]),
@@ -165,7 +166,7 @@ export class ChtApi {
 
   async createUser(user: UserPayload | OidcUserPayload): Promise<void> {
     const url = `api/v3/users`;
-    console.log('axios.post', url);
+    logger.info({ url }, 'axios.post');
     const axiosRequestionConfig = {
       'axios-retry': { retries: 0 }, // upload-manager handles retries for this
     };
@@ -174,7 +175,7 @@ export class ChtApi {
 
   async getParentAndSibling(parentId: string, contactType: ContactType): Promise<{ parent: any; sibling: any }> {
     const url = `medic/_design/medic/_view/contacts_by_depth`;
-    console.log('axios.get', url);
+    logger.info({ url }, 'axios.get');
     const resp = await this.axiosInstance.get(url, {
       params: {
         keys: JSON.stringify([
@@ -198,21 +199,21 @@ export class ChtApi {
       include_docs: true,
       reduce: false
     };
-    console.log('axios.get', url, params);
+    logger.info({ url, params }, 'axios.get');
     const resp = await this.axiosInstance.get(url, { params });
     return resp.data.rows.map((row: any) => row.doc);
   }
 
   async getDoc(id: string): Promise<any> {
     const url = `medic/${id}`;
-    console.log('axios.get', url);
+    logger.info({ url }, 'axios.get');
     const resp = await this.axiosInstance.get(url);
     return resp.data;
   }
 
   async setDoc(id: string, doc: CouchDoc): Promise<void> {
     const url = `medic/${id}`;
-    console.log('axios.put', url);
+    logger.info({ url }, 'axios.put');
     const resp = await this.axiosInstance.put(url, doc);
     if (!resp.data.ok) {
       throw Error('response from chtApi.updatePlace was not OK');
@@ -221,7 +222,7 @@ export class ChtApi {
 
   async getUsersAtPlace(placeId: string): Promise<UserInfo[]> {
     const url = `api/v2/users?facility_id=${placeId}`;
-    console.log('axios.get', url);
+    logger.info({ url }, 'axios.get');
     const resp = await this.axiosInstance.get(url);
     return resp.data?.map((doc: any): UserInfo => ({
       username: doc.username,
@@ -232,7 +233,7 @@ export class ChtApi {
 
   async getUser(contactId: string): Promise<UserInfo | undefined> {
     const url = `api/v2/users?contact_id=${contactId}`;
-    console.log('axios.get', url);
+    logger.info({ url }, 'axios.get');
     const resp = await this.axiosInstance.get(url);
     return resp.data?.map((doc: any): UserInfo => ({
       username: doc.username,
@@ -260,7 +261,7 @@ export class ChtApi {
       include_docs: true,
     };
 
-    console.log('axios.post', url);
+    logger.info({ url }, 'axios.post');
     const resp = await this.axiosInstance.post(url, payload);
     const timestamps = resp.data?.rows?.map((row: any) => row.doc?.timestamp);
 
