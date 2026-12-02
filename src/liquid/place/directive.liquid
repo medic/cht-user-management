@@ -7,7 +7,7 @@
 >
   <div class="column has-background-light is-9">
     <section class="hero is-small is-light">
-      <div class="hero-body" id="hero_directive_model">
+      <div class="hero-body p-2" id="hero_directive_model">
         {% if directiveModel.inProgressCount > 0 %}
           {% render 'place/directive_3_in_progress.liquid', directiveModel: directiveModel %}
         {% elsif directiveModel.stagedCount > 0 %}
@@ -23,10 +23,10 @@
 
   <div class="column is-3 has-background-light">
     <section class="hero is-small is-light">
-      <div class="hero-body">
+      <div class="hero-body has-text-centered p-2">
         <p class="title is-5">Summary</p>
-        <ul>
-          <li>
+        <ul class="summary-list">
+          <li class="py-1">
             {% render 'components/filter_tag.liquid',
               class: 'is-info',
               filterName: 'staged',
@@ -35,7 +35,7 @@
             %}
           </li>
 
-          <li>
+          <li class="py-1">
             {% render 'components/filter_tag.liquid',
               class: 'is-success',
               filterName: 'success',
@@ -44,7 +44,7 @@
             %}
           </li>
 
-          <li>
+          <li class="py-1">
             {% render 'components/filter_tag.liquid',
               class: 'is-warning',
               filterName: 'warning',
@@ -53,7 +53,7 @@
             %}
           </li>
 
-          <li>
+          <li class="py-1">
             {% render 'components/filter_tag.liquid',
               class: 'is-danger is-outlined',
               filterName: 'invalid',
@@ -62,7 +62,7 @@
             %}
           </li>
 
-          <li>
+          <li class="py-1">
             {% render 'components/filter_tag.liquid',
               class: 'is-danger',
               filterName: 'failure',
