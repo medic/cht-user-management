@@ -50,7 +50,8 @@ beforeEach(() => {
     workDir: join(dir, 'work'),
     archiveDir: join(dir, 'archives'),
     timeoutSeconds: 60,
-    chtConfHeapMb: 256
+    chtConfHeapMb: 256,
+    maxRunningJobs: 1
   };
   const lineage = (...ids: string[]) => ids.reduceRight<any>((parent, id) => ({ _id: id, ...(parent ? { parent } : {}) }), undefined);
   cht = new FakeCht().seed(

@@ -17,7 +17,7 @@ import type { UploadLog } from '../upload-log';
 import type { HierarchyJob, JobStore } from './jobs';
 
 // Runs hierarchy jobs (APP.md → Running the job): one at a time per CHT instance, across every server
-// instance, so a long job on one instance never holds up another.
+// instance, and up to MAX_RUNNING_JOBS at once on this server, each on a different instance.
 
 export type RunnerDeps = {
   store: JobStore;
@@ -40,7 +40,8 @@ const SWEEP_MS = 10 * 60 * 1000;
 export class JobRunner {
   private readonly owner = randomUUID();
   private timer: ReturnType<typeof setInterval> | undefined;
-  private busy = false;
+  // instances whose next job this server is running or about to run
+  private readonly running = new Set<string>();
   private lastSweep = 0;
 
   constructor(private readonly deps: RunnerDeps) {}
@@ -58,24 +59,38 @@ export class JobRunner {
     this.timer = undefined;
   }
 
-  // One pass: for each instance with work whose lock this server gets, the next job that's due
+  // One pass: every instance with work gets its next due job, as soon as one of this server's
+  // MAX_RUNNING_JOBS slots is free. Each slot goes through the instances in turn, so an instance with
+  // nothing due takes a slot only briefly. A tick that starts while a job runs fills the slots left
   async tick(): Promise<void> {
-    if (this.busy) return;
-    this.busy = true;
-    try {
-      await this.sweepArchives();
-      for (const instanceId of await this.deps.store.instancesWithWork()) {
-        if (!(await this.deps.store.lock(instanceId, this.owner, LOCK_MS))) continue;
-        const heartbeat = setInterval(() => void this.deps.store.lock(instanceId, this.owner, LOCK_MS), LOCK_MS / 3);
+    await this.sweepArchives();
+    const waiting = (await this.deps.store.instancesWithWork()).filter((id) => !this.running.has(id));
+    const free = this.deps.settings.maxRunningJobs - this.running.size;
+    const slot = async () => {
+      for (let instanceId = waiting.shift(); instanceId !== undefined; instanceId = waiting.shift()) {
+        if (this.running.has(instanceId)) continue;
+        this.running.add(instanceId);
         try {
-          await this.runNext(instanceId);
+          await this.runInstance(instanceId);
+        } catch (e) {
+          console.error('job runner', instanceId, e);
         } finally {
-          clearInterval(heartbeat);
-          await this.deps.store.unlock(instanceId, this.owner);
+          this.running.delete(instanceId);
         }
       }
+    };
+    await Promise.all(Array.from({ length: Math.max(0, free) }, slot));
+  }
+
+  // the instance's next due job, if this server gets the instance's lock
+  private async runInstance(instanceId: string): Promise<void> {
+    if (!(await this.deps.store.lock(instanceId, this.owner, LOCK_MS))) return;
+    const heartbeat = setInterval(() => void this.deps.store.lock(instanceId, this.owner, LOCK_MS), LOCK_MS / 3);
+    try {
+      await this.runNext(instanceId);
     } finally {
-      this.busy = false;
+      clearInterval(heartbeat);
+      await this.deps.store.unlock(instanceId, this.owner);
     }
   }
 

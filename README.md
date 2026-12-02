@@ -271,8 +271,9 @@ Variable | Description | Sample
 `MAX_PLACES_LOADED` | A place type with more places than this, eg. households, is only ever searched under a parent. Defaults to 10000 | `10000`
 `MAX_SENTINEL_BACKLOG` | Max sentinel backlog count before the tool starts delaying move, merge and delete jobs. Defaults to 7000 | `7000`
 `JOB_RECHECK` | Duration in seconds before a delayed job checks again. Defaults to 900 | `900`
-`JOB_TIMEOUT` | Duration in seconds one cht-conf step of a job may take. Defaults to 14400 (4 hours) | `14400`
-`CHT_CONF_HEAP_MB` | Memory, in megabytes, a job's cht-conf may use. Defaults to 2048 | `2048`
+`JOB_TIMEOUT` | Duration in seconds one cht-conf step of a job may take. A step that runs over is stopped and the job fails. Deleting a large branch is the slowest step: deleting a branch of about 95,000 contacts with 76,000 reports took around 5 hours to prepare on a test instance, so raise this, eg. to 28800 (8 hours), for deletes that big. Defaults to 14400 (4 hours) | `14400`
+`CHT_CONF_HEAP_MB` | Memory, in megabytes, a job's cht-conf may use. Defaults to 1024 | `1024`
+`MAX_RUNNING_JOBS` | How many move, merge and delete jobs one server runs at once, each on a different CHT instance. Jobs on one instance always run one at a time. Each job runs its own cht-conf, so the server needs about `CHT_CONF_HEAP_MB` of memory per job on top of its own. With 1, a long job on one instance holds up the other instances' jobs on that server until it ends. Defaults to 1 | `1`
 `JOB_WORK_DIR` | Where each job's working folder goes. Removed when the job ends | `/tmp/cht-iam-jobs`
 `ARCHIVE_LOCATION` | Where copies of every deleted and merged doc are kept, as long as their job, so a delete can be undone | `data/archives`
 

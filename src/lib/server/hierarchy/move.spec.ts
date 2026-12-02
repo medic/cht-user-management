@@ -48,7 +48,8 @@ beforeEach(() => {
     workDir: join(dir, 'work'),
     archiveDir: join(dir, 'archives'),
     timeoutSeconds: 60,
-    chtConfHeapMb: 256
+    chtConfHeapMb: 256,
+    maxRunningJobs: 1
   };
   cht = new FakeCht().seed(
     { _id: 'county', type: 'contact', contact_type: 'a_county', name: 'Kisumu' },

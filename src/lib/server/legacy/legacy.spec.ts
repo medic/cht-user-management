@@ -311,7 +311,8 @@ describe('POST /api/v1/manage-hierarchy', () => {
         workDir: join(dir, 'work'),
         archiveDir: join(dir, 'archives'),
         timeoutSeconds: 60,
-        chtConfHeapMb: 256
+        chtConfHeapMb: 256,
+        maxRunningJobs: 1
       }
     };
   });

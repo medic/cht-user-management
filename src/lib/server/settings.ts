@@ -46,6 +46,9 @@ export type JobSettings = {
   // one cht-conf action may take this long, with this much memory
   timeoutSeconds: number;
   chtConfHeapMb: number;
+  // MAX_RUNNING_JOBS: how many jobs one server runs at once, each on a different instance. Each runs a
+  // cht-conf of up to chtConfHeapMb, so raise it only with the server's memory
+  maxRunningJobs: number;
 };
 
 const MIN_KEY_LENGTH = 32;
@@ -124,7 +127,8 @@ export function loadSettings(source: Env, readFile: (path: string) => string = (
     workDir: source.JOB_WORK_DIR || join(tmpdir(), 'cht-iam-jobs'),
     archiveDir: source.ARCHIVE_LOCATION || 'data/archives',
     timeoutSeconds: seconds('JOB_TIMEOUT', 4 * 60 * 60),
-    chtConfHeapMb: positive(' of megabytes')('CHT_CONF_HEAP_MB', 2048)
+    chtConfHeapMb: positive(' of megabytes')('CHT_CONF_HEAP_MB', 1024),
+    maxRunningJobs: count('MAX_RUNNING_JOBS', 1)
   };
 
   const production = source.NODE_ENV === 'production';
