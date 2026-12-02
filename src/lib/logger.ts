@@ -6,12 +6,13 @@ import { safeErrSerializer } from './safe-error';
  * - errors are logged with `logger.error({ err }, 'message')`
  * - `redact` is a second layer for credentials passed in log objects under well-known keys
  * - never put values, objects or errors inside the message text; the message text is never redacted
- *     BAD:  logger.info(`created user ${JSON.stringify(details)}`); //details.password is logged as-is
- *     GOOD: logger.info({ username: details.username }, 'created user');
+ *     BAD:   logger.info(`created user ${JSON.stringify(details)}`); // details.password is logged as-is
+ *     RISKY: logger.info({ details }, 'created user');               // only keys in SENSITIVE_KEYS are redacted
+ *     GOOD:  logger.info({ username: details.username }, 'created user');
  */
 
-const SENSITIVE_KEYS = ['password', 'authorization', 'Authorization', 'cookie', 'Cookie', 
-  'access_token', 'token', 'sessionToken'];
+const SENSITIVE_KEYS = ['password', 'authorization', 'Authorization', 'cookie', 'Cookie',
+  'access_token', 'token', 'sessionToken', 'client_secret'];
 
 // pino redact paths: matches keys up to 2 levels deep
 export const REDACT_PATHS = SENSITIVE_KEYS.flatMap(key => [key, `*.${key}`, `*.*.${key}`]);

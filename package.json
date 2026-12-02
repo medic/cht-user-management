@@ -74,7 +74,7 @@
   },
   "scripts": {
     "cp-package-json": "cp package.json ./src",
-    "test": "npm run lint && npm run typecheck && npx ts-mocha test/{,**}/*.spec.ts --exclude test/integration/{,**}/*.spec.ts",
+    "test": "npm run lint && npm run typecheck && npx ts-mocha --file test/setup.ts test/{,**}/*.spec.ts --exclude test/integration/{,**}/*.spec.ts",
     "typecheck": "npx tsc --noEmit",
     "build": "npm run cp-package-json && npx tsc -p tsconfig.build.json",
     "lint": "npx eslint --color --cache .",
@@ -86,7 +86,7 @@
     "start:worker": "node dist/worker/main.js",
     "docker-start-redis": "npm run docker-stop-redis && docker run -d --rm --name test-redis -p 6363:6379 redis && sh test/scripts/wait_for_redis.sh 6363",
     "docker-stop-redis": "docker stop test-redis || true",
-    "integration-test": "npm run docker-start-redis && npx ts-mocha test/integration/{,**}/*.spec.ts && npm run docker-stop-redis",
+    "integration-test": "npm run docker-start-redis && npx ts-mocha --file test/setup.ts test/integration/{,**}/*.spec.ts && npm run docker-stop-redis",
     "semantic-release": "semantic-release"
   },
   "repository": {
