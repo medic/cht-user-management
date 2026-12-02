@@ -185,13 +185,14 @@ revoked tokens, and background jobs.
 
 ### Why Redis
 
-- **The job queue needs it anyway.** Hierarchy jobs, CSV validation runs and uploads run in a
-  persistent queue, and the standard Node.js queue for this, BullMQ, is built on Redis. Any other
-  datastore would be a second one to deploy, back up and monitor.
+- **The job queue needs it anyway.** Hierarchy jobs wait in a persistent queue, and uploads and
+  CSV validation runs hold locks, which every server instance must see. Redis does both with a list
+  and keys that expire, without a queue library. Any other datastore would be a second one to
+  deploy, back up and monitor.
 - **Everything expires.** Every piece of data lives for days, not years. Redis expires keys itself,
   so no cleanup jobs are needed.
-- **Shared by every server instance.** The staged list and the live-update stream must look the same
-  from any server instance, and to the background workers. A local database file like SQLite would
+- **Shared by every server instance.** The staged list, the job queue and the locks must look the
+  same from any server instance. A local database file like SQLite would
   tie the tool to a single server.
 - **No migrations.** Values are versioned JSON, upgraded when they're read (see
   [changing the format](#changing-the-format)), and old data simply expires.
@@ -208,10 +209,11 @@ is only ever in encrypted values.
 | **Staged counts** | Hash `staged:{instance}:{user}:counts`: status → number of items | With the list |
 | **Credentials record** | Sorted set `credentials:{instance}:{user}`: encrypted entries scored by creation time | Each entry `DATA_RETENTION_TTL` after it was made. Entries older than that are removed on every read and write (`ZREMRANGEBYSCORE`) and by the sweep, and the whole key expires with its newest entry |
 | **Revoked tokens** | String `revoked:{jti}` | When the token itself would have expired |
-| **Hierarchy jobs** | A queue per instance, `jobs:{instance}`, holding each job's request, status, progress, result and log | A job that succeeded, with its log, `DATA_RETENTION_TTL` after it finished (a key expiry set when it's saved done), and with its staged item if that goes first. One still to run, running, or failed never, so it can be finished or retried |
-| **Validation and upload runs** | A queue, `runs:{instance}`, with one job per staged list and run | When the run finishes |
-| **Run locks** | String `lock:{instance}:{user}:{validation\|upload}`, set only if absent, with a short expiry that the running worker keeps extending | If the worker dies, the lock lapses and the run can be picked up again |
-| **Events** | Stream `events:{instance}:{user}`, capped at the last ~1,000 events | By the cap. This is what lets a reconnecting client catch up from `Last-Event-ID` |
+| **Hierarchy jobs** | String `job:{instance}:{id}`: the encrypted job, with its request, status, progress and result. List `job:{instance}:{id}:log`: its last 5,000 log lines | A job that succeeded, with its log, `DATA_RETENTION_TTL` after it finished (a key expiry set when it's saved done), and with its staged item if that goes first. One still to run, running, or failed never, so it can be finished or retried |
+| **Job queue** | List `jobs:{instance}:queue`: the ids of the instance's unfinished jobs, in the order they were scheduled. Set `jobs:instances`: the instances with a queue. Sorted set `jobs:{instance}:user:{user}`: each user's jobs, by when they were scheduled | Ids leave the queue when their job finishes or expires |
+| **Job locks** | String `jobs:{instance}:lock`: the server instance running the instance's next job, set only if absent, with a short expiry that server keeps extending | If the server stops, the lock lapses and another server picks the job up |
+| **Run locks** | String `lock:{instance}:{user}:{validation\|upload}`, set only if absent, with a short expiry that the server running it keeps extending | If the server stops, the lock lapses and the run can be picked up again |
+| **Run progress** | Hash `staged:{instance}:{user}:{validation\|upload}`: items done, out of the total | A day after the run started |
 
 Passwords are kept only in the credentials record. A done staged item keeps what the upload created
 (place, person, username), but not the password; its row fetches that from the record. The two
@@ -232,7 +234,7 @@ secondary indexes to keep in step; only the counts hash is updated alongside the
 **Not in Redis:** the archives of deleted and merged docs. They can be large, so they go to disk or
 object storage (`ARCHIVE_LOCATION`), and each is kept exactly as long as its job. The job records
 where. The indexes built while validating a CSV aren't stored either; they live in the
-worker's memory for the length of the run.
+server's memory for the length of the run.
 
 ### Encryption
 
@@ -264,9 +266,8 @@ That's the whole migration story: no scripts to run on deploy, and nothing to ro
   file (`appendonly yes`, `appendfsync everysec`), plus the default snapshots for backups. With
   snapshots alone, a crash loses the writes since the last one.
 - **Never evict.** Set `maxmemory-policy noeviction`. Under memory pressure Redis then rejects
-  writes, which the tool reports, instead of silently dropping staged items or queued jobs. BullMQ
-  requires this too.
-- **One Redis per deployment**, shared by all server instances and workers. Redis 6.2 or later.
+  writes, which the tool reports, instead of silently dropping staged items or queued jobs.
+- **One Redis per deployment**, shared by all server instances. Redis 6.2 or later.
   Require a password, and TLS when it isn't on the same private network.
 - **Size:** small. A staged item is a few KB, so even thousands of items per user is a few MB.
 - **Losing Redis** loses staged work, the credentials record and the job queue, but never any CHT
@@ -1090,7 +1091,11 @@ Before the user adds the move, show what it will do, and ask for explicit confir
 Uploading a move from the staged list schedules a job; it doesn't do the move within the request.
 
 - **The queue** is kept in Redis (see [Data storage](#data-storage)), so it survives restarts. It
-  runs **one job at a time per CHT instance**. A long move on one instance never holds up another.
+  runs **one job at a time per CHT instance**, on whichever server instance takes the instance's
+  lock. Each server runs up to `MAX_RUNNING_JOBS` jobs at once, each on a different CHT instance.
+  Each runs its own cht-conf, so the limit follows the server's memory. With the default of 1, a
+  long move on one instance holds up the other instances' jobs on that server until it ends; raise
+  it, with the memory, so it doesn't.
 - **Wait until the instance can take it.** Before starting, read
   `GET {instance}/api/v2/monitoring` and check `sentinel.backlog`. A move writes many docs, and
   each write queues work for Sentinel, the CHT service that processes changed docs. If the backlog
@@ -1108,7 +1113,7 @@ Uploading a move from the staged list schedules a job; it doesn't do the move wi
 
   If cht-conf is run as a command, pass the session through the environment or standard input,
   never as a command-line argument, where other processes on the server can read it. Allow a
-  generous time limit (e.g. 4 hours), and enough memory for large branches (e.g. 1–2 GB), and keep
+  generous time limit (e.g. 4 hours), and enough memory for large branches (e.g. 1 GB), and keep
   the job's output as its log. Delete the staging folder when the job ends.
 - **Check the result:** the place's `parent` is now `newParentId`. Then record the counts that
   cht-conf reports: contacts and reports updated.

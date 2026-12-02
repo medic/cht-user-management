@@ -43,8 +43,7 @@ The API has two kinds of client:
   `revision` they started from, or get `409 REVISION_MISMATCH`.
 - **Lists** are paginated with `?limit=` (default 50, max 500) and `?cursor=`. The response
   includes `nextCursor` when there's more.
-- **Live updates** stream over server-sent events (see [§10](#10-events)). Every resource can also be
-  polled.
+- **Live updates** come from polling: there's no push channel (see [§10](#10-live-updates)).
 
 ---
 
@@ -377,7 +376,7 @@ be in CHT.
 `multipart/form-data`: `file`, `kind` (`create` or `replace`), `contactType`. Parses the file and stages every row
 ([APP.md → pre-validation](APP.md#adding-from-a-csv-pre-validation)):
 - `202`: `{ "staged": 400, "invalid": 3 }`. Local checks are done; CHT checks continue in the
-  background (see `validation` on the list, and events).
+  background (see `validation` on the list).
   `sharedPeople`, when present, is how many people serve several rows. For types with
   `can_assign_multiple`, rows whose person looks the same share one `contact.id`. The first of them
   creates the person, and the rest get `dependsOn` and no `contact.properties`
@@ -415,8 +414,8 @@ Clears finished items.
 a time for items that update the same account. An item that creates a person goes before that
 person's other places. A place whose person item isn't created and isn't in this upload stays
 `ready`, with `failure.code` `WAITING_FOR_PERSON`. If the person item fails, the place stays `ready`
-with `DEPENDENCY_FAILED`. Returns `202 { "uploading": 40 }`. Progress arrives
-through item statuses and events. Failed items go back through this same endpoint (`ids: [ … ]`)
+with `DEPENDENCY_FAILED`. Returns `202 { "uploading": 40 }`. Progress shows
+in item statuses and in `upload` on the list. Failed items go back through this same endpoint (`ids: [ … ]`)
 to retry.
 
 ---
@@ -563,13 +562,18 @@ here: done staged items don't carry them.
 
 ---
 
-## 10. Events
+## 10. Live updates
 
-### `GET /events`
-`text/event-stream`, for the signed-in user. Every event's `data` is JSON:
+There's no event stream. Clients poll what's on screen while something runs in the background:
 
-| Event | Data |
-|---|---|
+- **The staged list:** `GET /staged-items` while an upload or validation runs (its `upload` and
+  `validation` say how far it got), or while items are uploading or validating, or wait on a job.
+- **Jobs:** `GET /hierarchy-jobs` while any of them is still to run or running.
+
+Every response carries whole resources, so a poll replaces what was shown. A few seconds between
+polls is enough.
+
+---|---|
 | `item` | A staged item, after any change to it |
 | `item-removed` | `{ "id" }` |
 | `validation` | `{ "state", "done", "total" }` of the staged list's background validation |

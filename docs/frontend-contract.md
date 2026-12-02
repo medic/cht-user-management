@@ -57,7 +57,7 @@ Load in parallel:
 - `GET /config/contact-types`, for every form;
 - `GET /staged-items?limit=1`, for the counts badge;
 
-then open the [event stream](#12-live-updates).
+and keep them current as [live updates](#12-live-updates) describes.
 
 The navigation offers:
 - **Staged list** (the home screen, with its counts);
@@ -74,7 +74,7 @@ The navigation offers:
 The home screen. Everything the user has prepared is reviewed and uploaded here.
 
 **Data:** `GET /staged-items`, filtered by status, kind and text search, paged with `cursor`.
-After that, it's kept current by `item` and `item-removed` events.
+After that, it's kept current by polling (see [live updates](#12-live-updates)).
 
 **Layout:**
 - **Counts per status** across the top. Each count filters the list to that status.
@@ -98,8 +98,7 @@ After that, it's kept current by `item` and `item-removed` events.
 
   The server sends the items in that order (`uploadGroup` in the shared code), so paged-in items
   continue the last group.
-- **Progress bars** while background validation or an upload runs, from `validation` and `upload`
-  events: "Validating 120 of 400", "Uploading 12 of 40".
+- **Progress bars** while background validation or an upload runs, from the list's `validation` and `upload`: "Validating 120 of 400", "Uploading 12 of 40".
 
 **Per item, by status:**
 
@@ -272,7 +271,7 @@ the job, and the item then shows the job's status.
 
 ## 9. Jobs
 
-**Data:** `GET /hierarchy-jobs`, kept current by `job` events. Each job's row links to its detail
+**Data:** `GET /hierarchy-jobs`, kept current by polling (see [live updates](#12-live-updates)). Each job's row links to its detail
 (`GET /hierarchy-jobs/{jobId}`).
 
 | Status | Shows | Actions |
@@ -315,13 +314,14 @@ Behaviour: [APP.md → pre-validation](APP.md#adding-from-a-csv-pre-validation).
 
 ## 12. Live updates
 
-- **One connection:** open `GET /events` after sign-in, and keep it for the session.
-- **Keeping state current:** apply `item`, `item-removed` and `job` events to what's on screen,
-  replacing each resource whole, since every event carries the full resource. `validation` and
-  `upload` events drive the progress bars.
-- **Reconnecting:** reconnect with `Last-Event-ID`. After a long gap, re-read the list being shown.
-- **Without the stream** (it failed, or is blocked): poll the list on screen every 5 seconds while a
-  validation or upload runs, and job details every 15 seconds while a job isn't finished.
+There's no event stream: screens poll while something they show is changing (see
+[API §10](api-contract.md#10-live-updates)).
+
+- **Staged list:** re-read the page of the list on screen every 3 seconds while an upload or
+  validation runs, items are uploading or validating, or an item's job is still to run or running.
+  Stop when nothing is changing.
+- **Jobs:** re-read the jobs every 3 seconds while any of them is still to run or running.
+- **Replacing state:** every response carries whole resources, so replace what's shown with them.
 
 ## 13. Errors
 
