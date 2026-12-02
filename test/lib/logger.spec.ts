@@ -5,7 +5,7 @@ import Fastify from 'fastify';
 import { captureLogger } from '../mocks';
 
 const PASSWORD = 'S3cretPassw0rd!';
-const SECRETS = [PASSWORD, 'BEARER_TOKEN_VALUE', 'COOKIE_VALUE', 'ACCESS_TOKEN_VALUE'];
+const SECRETS = [PASSWORD, 'BEARER_TOKEN_VALUE', 'COOKIE_VALUE', 'ACCESS_TOKEN_VALUE', 'CLIENT_SECRET_VALUE'];
 
 const expectNoSecrets = (output: string) => {
   for (const secret of SECRETS) {
@@ -46,6 +46,7 @@ describe('lib/logger', () => {
       user: { username: 'owlb', password: PASSWORD },
       request: { headers: { Authorization: 'Bearer BEARER_TOKEN_VALUE', cookie: 'AuthSession=COOKIE_VALUE' } },
       response: { access_token: 'ACCESS_TOKEN_VALUE' },
+      tokenRequest: { client_id: 'cht', client_secret: 'CLIENT_SECRET_VALUE' },
     }, 'details');
 
     const entry = JSON.parse(output());
@@ -53,6 +54,7 @@ describe('lib/logger', () => {
     expect(entry.user).to.deep.eq({ username: 'owlb', password: '*******' });
     expect(entry.request.headers).to.deep.eq({ Authorization: '*******', cookie: '*******' });
     expect(entry.response.access_token).to.eq('*******');
+    expect(entry.tokenRequest).to.deep.eq({ client_id: 'cht', client_secret: '*******' });
     expectNoSecrets(output());
   });
 
