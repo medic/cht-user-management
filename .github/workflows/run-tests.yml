@@ -8,6 +8,17 @@ jobs:
     if: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # for the *.redis.spec.ts tests: the Lua scripts and the job store, against the oldest Redis APP.md supports
+    services:
+      redis:
+        image: redis:6.2-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
 
     steps:
       - uses: actions/checkout@v4
@@ -20,4 +31,6 @@ jobs:
       - run: npm run lint
       - run: npm run check
       - run: npm test
+        env:
+          REDIS_TEST_URL: redis://localhost:6379
       - run: npm run build
