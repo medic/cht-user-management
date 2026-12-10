@@ -1,6 +1,7 @@
 import _ from 'lodash';
 
 import { AuthError } from '../lib/authentication-error';
+import logger from '../lib/logger';
 
 import { ADMIN_ROLES } from '../lib/cht-session';
 export const REQUIRED_PERMISSIONS = [
@@ -29,7 +30,7 @@ export class UserPermissionService {
     });
 
     if (missingPermissions.length > 0 ) {
-      console.error(`User ${username} is missing permissions:`, missingPermissions);
+      logger.warn({ username, missingPermissions }, 'User is missing permissions');
       throw AuthError.MISSING_PERMISSIONS(username);
     }
   }

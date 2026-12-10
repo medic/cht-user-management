@@ -65,10 +65,11 @@ export default async function authentication(fastify: FastifyInstance) {
 
       resp.header('HX-Redirect', '/');
     } catch (e: any) {
-      console.error(
-        'Login error:',
-        e instanceof AuthError ? e.errorMessage : e
-      );
+      if (e instanceof AuthError) {
+        req.log.warn({ reason: e.errorMessage }, 'Login error');
+      } else {
+        req.log.error({ err: e }, 'Login error');
+      }
       return renderAuthForm(resp, getLoginErrorMessage(e));
     }
   });

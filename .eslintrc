@@ -54,6 +54,12 @@
         // allow ts-comments in unit tests
         "@typescript-eslint/ban-ts-comment": "off"
       }
+    },
+    {
+      "files": ["src/**/*.ts"],
+      "rules": {
+        "no-console": "error"
+      }
     }
   ]
 }

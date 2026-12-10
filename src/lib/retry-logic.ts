@@ -2,6 +2,7 @@ import { AxiosError, AxiosRequestConfig } from 'axios';
 import isRetryAllowed from 'is-retry-allowed';
 import { UserPayload } from '../services/user-payload';
 import { ChtApi } from './cht-api';
+import logger from './logger';
 
 const RETRY_COUNT = 4;
 const RETRYABLE_STATUS_CODES = [500, 502, 503, 504, 511];
@@ -14,7 +15,7 @@ export const axiosRetryConfig = {
     return (!status || RETRYABLE_STATUS_CODES.includes(status)) && isRetryAllowed(error);
   },
   onRetry: (retryCount: number, error: AxiosError, requestConfig: AxiosRequestConfig) => {
-    console.log(`${requestConfig.url} failure (${error?.response?.status || '?'}). Retrying (${retryCount})`);
+    logger.warn({ url: requestConfig.url, status: error?.response?.status, code: error?.code, retryCount }, 'Request failed, retrying');
   },
 };
 
@@ -25,7 +26,7 @@ export async function retryOnUpdateConflict<T>(funcWithGetAndPut: () => Promise<
     } catch (err : any) {
       const statusCode = err.response?.status;
       if (statusCode === 409) {
-        console.log(`Retrying on update-conflict (${retryCount})`);
+        logger.warn({ retryCount }, 'Retrying on update-conflict');
         continue;
       }
       
@@ -52,7 +53,7 @@ export async function createUserWithRetries(userPayload: UserPayload, chtApi: Ch
 
       // no idea when/why some instances yield "response.data" as JSON vs some as string
       const errorMessage = err.response?.data?.error?.message || err.response?.data;
-      console.error('createUser retry because', errorMessage);
+      logger.warn({ reason: errorMessage }, 'createUser retry');
       if (errorMessage.includes('already taken.')) {
         userPayload.makeUsernameMoreComplex();
         continue;

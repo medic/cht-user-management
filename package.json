@@ -38,6 +38,7 @@
     "lodash": "^4.17.21",
     "luxon": "^3.4.4",
     "node-cache": "^5.1.2",
+    "pino": "^9.14.0",
     "pino-pretty": "^10.2.3",
     "ts-node": "^10.9.2",
     "typescript": "^5.9.3",

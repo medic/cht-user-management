@@ -12,6 +12,7 @@ import { UserPayload } from './user-payload';
 import _ from 'lodash';
 import { UploadLogRecord, UploadLogger } from './upload-log';
 import ChtSession from '../lib/cht-session';
+import logger from '../lib/logger';
 
 const UPLOAD_BATCH_SIZE = 15;
 
@@ -160,11 +161,12 @@ export class UploadManager extends EventEmitter {
       delete place.uploadError;
       await this.uploadLogger.log(chtApi.chtSession, batchNo, [place]);
 
-      console.log(`successfully created ${JSON.stringify(place.creationDetails)}`);
+      const { username, placeId, contactId } = place.creationDetails;
+      logger.info({ username, placeId, contactId }, 'Successfully created');
       this.eventedPlaceStateChange(place, PlaceUploadState.SUCCESS);
     } catch (err: any) {
       const errorDetails = getErrorDetails(err);
-      console.log('error when creating user', errorDetails);
+      logger.error({ reason: errorDetails }, 'Error when creating user');
       place.uploadError = errorDetails;
       this.eventedPlaceStateChange(place, PlaceUploadState.FAILURE);
     }
@@ -194,7 +196,7 @@ export class UploadManager extends EventEmitter {
 
       } catch (err) {
         const errorDetails = getErrorDetails(err);
-        console.log('error when creating place', errorDetails);
+        logger.error({ reason: errorDetails }, 'Error when creating place');
         place.uploadError = errorDetails;
         this.eventedPlaceStateChange(place, PlaceUploadState.FAILURE);
       }
@@ -220,7 +222,7 @@ export class UploadManager extends EventEmitter {
 
     } catch (err) {
       const errorDetails = getErrorDetails(err);
-      console.log('error when creating user', errorDetails);
+      logger.error({ reason: errorDetails }, 'Error when creating user');
       places.filter(p => !p.creationDetails.username).forEach(place => {
         place.uploadError = errorDetails;
         this.eventedPlaceStateChange(place, PlaceUploadState.FAILURE);

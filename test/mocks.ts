@@ -1,5 +1,6 @@
 import { expect } from 'chai';
 import sinon from 'sinon';
+import { Writable } from 'stream';
 
 import { ChtApi } from '../src/lib/cht-api';
 import ChtSession from '../src/lib/cht-session';
@@ -7,6 +8,7 @@ import { Config, ContactProperty, ContactType } from '../src/config';
 import Place from '../src/services/place';
 import PlaceFactory from '../src/services/place-factory';
 import { UnvalidatedPropertyValue } from '../src/property-value';
+import { createLogger } from '../src/lib/logger';
 
 export type ChtDoc = {
   _id: string;
@@ -176,3 +178,15 @@ export function expectInvalidProperties(
     expect(Object.values(validationErrors as any)?.[0]).to.include(expectedError);
   }
 }
+
+// Creates an app logger that writes to memory; output() returns everything logged so far
+export const captureLogger = () => {
+  const lines: string[] = [];
+  const stream = new Writable({
+    write(chunk, _encoding, callback) {
+      lines.push(chunk.toString());
+      callback();
+    },
+  });
+  return { logger: createLogger(stream), output: () => lines.join('') };
+};

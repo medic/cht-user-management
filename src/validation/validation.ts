@@ -14,6 +14,7 @@ import ValidatorSelectOne from './validator-select-one';
 import ValidatorSkip from './validator-skip';
 import ValidatorString from './validator-string';
 import { RemotePlace } from '../lib/remote-place-cache';
+import logger from '../lib/logger';
 
 type ValidatorMap = {
   [key: string]: IValidator;
@@ -111,7 +112,7 @@ export class Validation {
       return isValid || property.errorDescription || validator.defaultError(value, property, source);
     } catch (e) {
       const error = `Error in isValid for '${property.type}': ${e}`;
-      console.log(error);
+      logger.error({ err: e, propertyType: property.type }, 'Error validating property');
       return error;
     }
   }
