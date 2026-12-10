@@ -3,6 +3,8 @@
 import axios, { AxiosResponse } from 'axios';
 import { AuthenticationInfo } from '../config';
 import { COUCH_AUTH_COOKIE_NAME } from './cht-session';
+import logger from './logger';
+import { redactUrl } from './safe-error';
 
 const MAX_REDIRECT_HOPS = 12;
 
@@ -103,11 +105,13 @@ async function follow(start: string, chtHost: string, allowedOrigins: URL[], acc
     if (res.status >= 200 && res.status < 300) {
       return { chtCookies, finalUrl: current };
     }
+    const at = redactUrl(current);
     const errBody = typeof res.data === 'string' ? res.data.slice(0, 200) : '';
-    throw new Error(`SSO dance failed at ${current}: HTTP ${res.status} ${errBody}`);
+    logger.debug({ status: res.status, at, body: errBody }, 'SSO dance hop failed');
+    throw new Error(`SSO dance failed at ${at}: HTTP ${res.status}`);
   }
 
-  throw new Error(`SSO dance failed at ${current}: exceeded ${MAX_REDIRECT_HOPS} hops`);
+  throw new Error(`SSO dance failed at ${redactUrl(current)}: exceeded ${MAX_REDIRECT_HOPS} hops`);
 }
 
 function getUsername(chtCookies: Cookies, chtHost: string): string {

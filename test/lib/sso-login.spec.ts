@@ -189,6 +189,16 @@ describe('lib/sso-login.ts', () => {
         .to.eventually.be.rejectedWith(/HTTP 500/);
     });
 
+    it('does not leak the query string or response body in the error message', async () => {
+      stubResponses(
+        { status: 302, headers: { location: 'http://cht.example.com/medic/login/oidc/callback?code=secret-code&state=s1' }, data: '' },
+        { status: 500, headers: {}, data: 'sensitive body' },
+      );
+
+      const err = await ssoLogin(mockAuthInfo, ACCESS_TOKEN, IDP_ORIGINS).catch(e => e);
+      expect(err.message).to.eq('SSO dance failed at http://cht.example.com/medic/login/oidc/callback: HTTP 500');
+    });
+
     it('throws when the redirect chain exceeds max hops', async () => {
       const stub = sinon.stub(axios, 'request');
       // Always redirect to itself

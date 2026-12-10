@@ -1,7 +1,7 @@
 import { expect } from 'chai';
 import { AxiosError } from 'axios';
 
-import { safeError, safeErrSerializer } from '../../src/lib/safe-error';
+import { redactUrl, safeError, safeErrSerializer } from '../../src/lib/safe-error';
 
 const SECRETS = ['S3cretPassw0rd!', 'BEARER_TOKEN_VALUE', 'COOKIE_VALUE', 'dGVzdHVzZXI6UzNjcmV0UGFzc3cwcmQh'];
 
@@ -85,6 +85,21 @@ describe('lib/safe-error.ts', () => {
       const serialized = safeErrSerializer(error);
       expect(serialized).to.include({ type: 'AxiosError', stack: error.stack, code: 'DEPTH_ZERO_SELF_SIGNED_CERT' });
       expectNoSecrets(JSON.stringify(serialized));
+    });
+  });
+
+  describe('redactUrl', () => {
+    it('drops query string, fragment and credentials', () => {
+      expect(redactUrl('https://user:pass@cht.example.com/oidc/get_token?code=SECRET&state=s1#frag'))
+        .to.eq('https://cht.example.com/oidc/get_token');
+    });
+
+    it('keeps origin and path unchanged', () => {
+      expect(redactUrl('http://cht.example.com:5988/medic/login')).to.eq('http://cht.example.com:5988/medic/login');
+    });
+
+    it('returns a placeholder for an invalid url', () => {
+      expect(redactUrl('not a url?code=SECRET')).to.eq('<invalid-url>');
     });
   });
 });

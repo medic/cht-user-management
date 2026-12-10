@@ -38,6 +38,17 @@ export function safeErrSerializer(e: any): SerializedSafeError {
   };
 }
 
+// For absolute URLs that may carry secrets (e.g. OIDC redirects).
+//only keeps the origin and path, drop query params and fragments, and strip any embedded credentials.
+export function redactUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+    return `${parsed.origin}${parsed.pathname}`;
+  } catch {
+    return '<invalid-url>';
+  }
+}
+
 function stripUrlCredentials(url: unknown): string | undefined {
   if (typeof url !== 'string') {
     return undefined;
