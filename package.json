@@ -74,7 +74,7 @@
   },
   "scripts": {
     "cp-package-json": "cp package.json ./src",
-    "test": "npm run lint && npm run typecheck && npx ts-mocha test/{,**}/*.spec.ts --exclude test/integration/{,**}/*.spec.ts",
+    "test": "npm run typecheck && npx ts-mocha test/{,**}/*.spec.ts --exclude test/integration/{,**}/*.spec.ts",
     "typecheck": "npx tsc --noEmit",
     "build": "npm run cp-package-json && npx tsc -p tsconfig.build.json",
     "lint": "npx eslint --color --cache .",

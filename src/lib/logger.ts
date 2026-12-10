@@ -11,8 +11,8 @@ import { safeErrSerializer } from './safe-error';
  *     GOOD:  logger.info({ username: details.username }, 'created user');
  */
 
-const SENSITIVE_KEYS = ['password', 'authorization', 'Authorization', 'cookie', 'Cookie',
-  'access_token', 'token', 'sessionToken', 'client_secret'];
+const SENSITIVE_KEYS = ['password', 'authorization', 'Authorization', 'cookie', 'Cookie', 'set-cookie',
+  'access_token', 'token', 'sessionToken', 'cookieToken', 'client_secret'];
 
 // pino redact paths: matches keys up to 2 levels deep
 export const REDACT_PATHS = SENSITIVE_KEYS.flatMap(key => [key, `*.${key}`, `*.*.${key}`]);
