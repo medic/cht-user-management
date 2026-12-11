@@ -159,7 +159,7 @@ export default class ChtSession {
       throw AuthError.CANNOT_PARSE_CHT_VERSION(chtCoreVersion, domain);
     }
 
-    if (semver.lt(coercedVersion, '4.7.0')) {
+    if (semver.lt(coercedVersion, '4.9.0')) {
       throw AuthError.INCOMPATIBLE_CHT_CORE_VERSION(domain, chtCoreVersion);
     }
   }
