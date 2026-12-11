@@ -116,6 +116,11 @@ describe('lib/cht-session.ts', () => {
       mockAxios.get.onSecondCall().resolves({ data: { version: { app: '4.6.5' } } });
       await expect(ChtSession.default.create(mockAuthInfo, 'user', 'pwd')).to.eventually.be.rejectedWith('CHT Core Version must be');
     });
+
+    it('throw if cht-core is 4.8.1', async () => {
+      mockAxios.get.onSecondCall().resolves({ data: { version: { app: '4.8.1' } } });
+      await expect(ChtSession.default.create(mockAuthInfo, 'user', 'pwd')).to.eventually.be.rejectedWith('CHT Core Version must be');
+    });
   });
 
   it('createFromDataString', async () => {
